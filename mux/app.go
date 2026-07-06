@@ -31,8 +31,12 @@ func NewApp(layersStore *store.LayersStore, resolverDep resolver.IResolver) App 
 		LayersStore: layersStore,
 		resolver:    resolverDep,
 		runnerPool: &sync.Pool{
+			// Layers are captured when runner is created; configure app before serving requests.
 			New: func() any {
-				return &runner.Runner{}
+				return &runner.Runner{
+					Resolver: resolverDep,
+					Layers:   layersStore.GetLayers(),
+				}
 			},
 		},
 	}
