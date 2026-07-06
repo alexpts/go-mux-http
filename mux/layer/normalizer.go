@@ -2,6 +2,7 @@ package layer
 
 import (
 	"strconv"
+	"strings"
 )
 
 type StdNormalizer struct {
@@ -17,6 +18,17 @@ func (n *StdNormalizer) Normalize(layer Layer) Layer {
 	}
 
 	layer.RegExp = n.RegExpMaker.MakeRegExp(layer)
+	if isExactPath(layer.Path) {
+		layer.ExactPath = true
+	}
 
 	return layer
+}
+
+func isExactPath(path string) bool {
+	if path == `` {
+		return false
+	}
+
+	return !strings.ContainsAny(path, `\.+*?()|[]^${}`)
 }

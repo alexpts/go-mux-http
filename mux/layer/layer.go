@@ -18,6 +18,8 @@ type Layer struct {
 	Restrictions Restrictions
 
 	Meta map[string]any
+
+	ExactPath bool
 }
 
 func (l Layer) WithHandlers(handlers ...http.HandlerFunc) Layer {

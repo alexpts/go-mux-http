@@ -23,6 +23,14 @@ func (r *RequestResolver) ForRequest(
 		return l
 	}
 
+	if l.ExactPath {
+		if l.Path == request.URL.Path {
+			return l
+		}
+
+		return nil
+	}
+
 	l, matched := matchRegexpLayer(l, request)
 	if l == nil {
 		return nil
