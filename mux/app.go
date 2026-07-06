@@ -9,7 +9,7 @@ import (
 	"github.com/alexpts/go-mux-http/mux/layer/store"
 )
 
-type RunnerCtxKey struct{}
+type runnerCtxKey struct{}
 
 type App struct {
 	*store.LayersStore
@@ -32,16 +32,16 @@ func NewApp(layersStore *store.LayersStore, resolverDep resolver.IResolver) App 
 }
 
 // ServeHTTP - implement mux/http handler.
-func (app *App) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+func (app *App) ServeHTTP(w http.ResponseWriter, inReq *http.Request) {
 	// работаем со своей копией данных, чтобы не было гонок
-	runnerCtx, req := app.getRunner(req)
+	runnerCtx, req := app.getRunner(inReq)
 	runnerCtx.ServeHTTP(w, req)
 }
 
 // @todo использовать pool для уменьшения аллокаций (нужно попрофилировать потом).
 func (app *App) getRunner(req *http.Request) (*runner.Runner, *http.Request) {
 	ctx := req.Context()
-	runnerCtx, _ := GetMuxRunnerCtx(ctx)
+	runnerCtx, _ := getMuxRunnerCtx(ctx)
 
 	if runnerCtx == nil {
 		runnerCtx = &runner.Runner{
@@ -51,16 +51,50 @@ func (app *App) getRunner(req *http.Request) (*runner.Runner, *http.Request) {
 			UserParams: make(map[string]any),
 		}
 
-		ctx = context.WithValue(ctx, RunnerCtxKey{}, runnerCtx)
+		ctx = context.WithValue(ctx, runnerCtxKey{}, runnerCtx)
 		req = req.WithContext(ctx)
 	}
 
 	return runnerCtx, req
 }
 
-func GetMuxRunnerCtx(ctx context.Context) (*runner.Runner, bool) {
-	runnerCtx, isSet := ctx.Value(RunnerCtxKey{}).(*runner.Runner)
+func getMuxRunnerCtx(ctx context.Context) (*runner.Runner, bool) {
+	runnerCtx, isSet := ctx.Value(runnerCtxKey{}).(*runner.Runner)
 	return runnerCtx, isSet
+}
+
+// GetUriParam returns uri param by name for current request.
+func GetUriParam(req *http.Request, name string) (string, bool) {
+	if req == nil {
+		return ``, false
+	}
+
+	runnerCtx, isSet := getMuxRunnerCtx(req.Context())
+	if !isSet || runnerCtx == nil {
+		return ``, false
+	}
+
+	value, isSet := runnerCtx.UriParams[name]
+	return value, isSet
+}
+
+// GetUriParams returns copy of uri params for current request.
+func GetUriParams(req *http.Request) map[string]string {
+	if req == nil {
+		return nil
+	}
+
+	runnerCtx, isSet := getMuxRunnerCtx(req.Context())
+	if !isSet || runnerCtx == nil || len(runnerCtx.UriParams) == 0 {
+		return nil
+	}
+
+	params := make(map[string]string, len(runnerCtx.UriParams))
+	for k, v := range runnerCtx.UriParams {
+		params[k] = v
+	}
+
+	return params
 }
 
 // Mount - mount layers from another application to current application.

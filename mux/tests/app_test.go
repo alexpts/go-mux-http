@@ -180,8 +180,7 @@ func TestMatchUrlParam(t *testing.T) {
 	app := createApp()
 
 	app.Use(Layer{Path: `/city/{slug}/`}, func(writer http.ResponseWriter, request *http.Request) {
-		runnerCtx, _ := mux.GetMuxRunnerCtx(request.Context())
-		slug, ok := runnerCtx.UriParams["slug"]
+		slug, ok := mux.GetUriParam(request, "slug")
 		if ok {
 			_, _ = writer.Write([]byte(slug))
 		}
@@ -189,6 +188,31 @@ func TestMatchUrlParam(t *testing.T) {
 
 	w := runApp(&app, `GET`, `/city/london/`)
 	assert.Equal(t, "london", w.Body.String())
+}
+
+func TestGetUriParamsReturnsCopy(t *testing.T) {
+	app := createApp()
+
+	app.Use(Layer{Path: `/city/{slug}/`}, func(writer http.ResponseWriter, request *http.Request) {
+		params := mux.GetUriParams(request)
+		params["slug"] = "changed"
+
+		slug, _ := mux.GetUriParam(request, "slug")
+		_, _ = writer.Write([]byte(slug))
+	})
+
+	w := runApp(&app, `GET`, `/city/london/`)
+	assert.Equal(t, "london", w.Body.String())
+}
+
+func TestGetUriParamsWithoutMuxRunner(t *testing.T) {
+	req := createRequest(`GET`, `/city/london/`)
+
+	value, ok := mux.GetUriParam(req, "slug")
+
+	assert.False(t, ok)
+	assert.Empty(t, value)
+	assert.Nil(t, mux.GetUriParams(req))
 }
 
 func TestFastHttpMethod(t *testing.T) {
@@ -340,8 +364,7 @@ func TestRestrictionParam(t *testing.T) {
 				`name`: `[a-z]+`,
 			},
 		}, func(writer http.ResponseWriter, request *http.Request) {
-			runnerCtx, _ := mux.GetMuxRunnerCtx(request.Context())
-			slug := runnerCtx.UriParams["name"]
+			slug, _ := mux.GetUriParam(request, "name")
 
 			_, _ = writer.Write([]byte(`user: ` + slug))
 		}).
@@ -363,8 +386,7 @@ func TestInlineRestriction(t *testing.T) {
 		Use(Layer{
 			Path: `/users/{name:[a-z]+}/`,
 		}, func(writer http.ResponseWriter, request *http.Request) {
-			runnerCtx, _ := mux.GetMuxRunnerCtx(request.Context())
-			slug := runnerCtx.UriParams["name"]
+			slug, _ := mux.GetUriParam(request, "name")
 
 			_, _ = writer.Write([]byte(`user: ` + slug))
 		}).

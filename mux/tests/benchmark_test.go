@@ -81,8 +81,7 @@ func BenchmarkAppServeHTTP_StaticPath(b *testing.B) {
 func BenchmarkAppServeHTTP_PathParam(b *testing.B) {
 	app := createApp()
 	app.Get(`/users/{id}/`, Layer{}, func(writer http.ResponseWriter, request *http.Request) {
-		runnerCtx, _ := mux.GetMuxRunnerCtx(request.Context())
-		benchmarkStringSink = runnerCtx.UriParams[`id`]
+		benchmarkStringSink, _ = mux.GetUriParam(request, `id`)
 		_, _ = writer.Write(benchmarkBody)
 	})
 
