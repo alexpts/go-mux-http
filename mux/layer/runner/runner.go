@@ -24,6 +24,13 @@ func (r *Runner) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	handlerFunc(w, req)
 }
 
+func (r *Runner) Reset() {
+	r.curLayer = nil
+	r.layerPos = 0
+	r.handlerPos = 0
+	r.UriParams = nil
+}
+
 func (r *Runner) getNextHandler(request *http.Request) http.HandlerFunc {
 	for {
 		if r.curLayer == nil {

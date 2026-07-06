@@ -215,6 +215,31 @@ func TestGetUriParamsWithoutMuxRunner(t *testing.T) {
 	assert.Nil(t, mux.GetUriParams(req))
 }
 
+func TestUriParamsResetBetweenRequests(t *testing.T) {
+	app := createApp()
+
+	app.
+		Use(Layer{Path: `/city/{slug}/`}, func(writer http.ResponseWriter, request *http.Request) {
+			slug, _ := mux.GetUriParam(request, "slug")
+			_, _ = writer.Write([]byte(slug))
+		}).
+		Use(Layer{}, func(writer http.ResponseWriter, request *http.Request) {
+			_, ok := mux.GetUriParam(request, "slug")
+			if ok {
+				_, _ = writer.Write([]byte(`leaked`))
+				return
+			}
+
+			_, _ = writer.Write([]byte(`empty`))
+		})
+
+	w := runApp(&app, `GET`, `/city/london/`)
+	assert.Equal(t, `london`, w.Body.String())
+
+	w = runApp(&app, `GET`, `/other/`)
+	assert.Equal(t, `empty`, w.Body.String())
+}
+
 func TestFastHttpMethod(t *testing.T) {
 	type testProvider struct {
 		method   string

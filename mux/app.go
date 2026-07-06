@@ -3,6 +3,7 @@ package mux
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/alexpts/go-mux-http/mux/layer/resolver"
 	"github.com/alexpts/go-mux-http/mux/layer/runner"
@@ -13,7 +14,8 @@ type runnerCtxKey struct{}
 
 type App struct {
 	*store.LayersStore
-	resolver resolver.IResolver
+	resolver   resolver.IResolver
+	runnerPool *sync.Pool
 }
 
 func NewApp(layersStore *store.LayersStore, resolverDep resolver.IResolver) App {
@@ -28,32 +30,48 @@ func NewApp(layersStore *store.LayersStore, resolverDep resolver.IResolver) App 
 	return App{
 		LayersStore: layersStore,
 		resolver:    resolverDep,
+		runnerPool: &sync.Pool{
+			New: func() any {
+				return &runner.Runner{}
+			},
+		},
 	}
 }
 
 // ServeHTTP - implement mux/http handler.
 func (app *App) ServeHTTP(w http.ResponseWriter, inReq *http.Request) {
 	// работаем со своей копией данных, чтобы не было гонок
-	runnerCtx, req := app.getRunner(inReq)
+	runnerCtx, req, isNew := app.getRunner(inReq)
+	if isNew {
+		defer app.releaseRunner(runnerCtx)
+	}
+
 	runnerCtx.ServeHTTP(w, req)
 }
 
-// @todo использовать pool для уменьшения аллокаций (нужно попрофилировать потом).
-func (app *App) getRunner(req *http.Request) (*runner.Runner, *http.Request) {
+func (app *App) getRunner(req *http.Request) (*runner.Runner, *http.Request, bool) {
 	ctx := req.Context()
+
 	runnerCtx, _ := getMuxRunnerCtx(ctx)
-
-	if runnerCtx == nil {
-		runnerCtx = &runner.Runner{
-			Layers:   app.GetLayers(),
-			Resolver: app.resolver,
-		}
-
-		ctx = context.WithValue(ctx, runnerCtxKey{}, runnerCtx)
-		req = req.WithContext(ctx)
+	if runnerCtx != nil {
+		return runnerCtx, req, false
 	}
 
-	return runnerCtx, req
+	runnerCtx = app.acquireRunner()
+	ctx = context.WithValue(ctx, runnerCtxKey{}, runnerCtx)
+	req = req.WithContext(ctx)
+
+	return runnerCtx, req, true
+}
+
+func (app *App) acquireRunner() *runner.Runner {
+	runnerCtx := app.runnerPool.Get().(*runner.Runner)
+	return runnerCtx
+}
+
+func (app *App) releaseRunner(runnerCtx *runner.Runner) {
+	runnerCtx.Reset()
+	app.runnerPool.Put(runnerCtx)
 }
 
 func getMuxRunnerCtx(ctx context.Context) (*runner.Runner, bool) {
