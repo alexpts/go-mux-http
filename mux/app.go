@@ -45,10 +45,8 @@ func (app *App) getRunner(req *http.Request) (*runner.Runner, *http.Request) {
 
 	if runnerCtx == nil {
 		runnerCtx = &runner.Runner{
-			Layers:     app.GetLayers(),
-			Resolver:   app.resolver,
-			UriParams:  make(map[string]string),
-			UserParams: make(map[string]any),
+			Layers:   app.GetLayers(),
+			Resolver: app.resolver,
 		}
 
 		ctx = context.WithValue(ctx, runnerCtxKey{}, runnerCtx)

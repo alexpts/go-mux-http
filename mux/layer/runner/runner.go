@@ -16,8 +16,7 @@ type Runner struct {
 	layerPos   int
 	handlerPos int
 
-	UriParams  map[string]string
-	UserParams map[string]any
+	UriParams map[string]string
 }
 
 func (r *Runner) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -63,6 +62,15 @@ func (r *Runner) getNextLayer(request *http.Request) *layer.Layer {
 }
 
 func (r *Runner) addUriParams(params map[string]string) {
+	if len(params) == 0 {
+		return
+	}
+
+	if r.UriParams == nil {
+		r.UriParams = params
+		return
+	}
+
 	for k, v := range params {
 		r.UriParams[k] = v
 	}
