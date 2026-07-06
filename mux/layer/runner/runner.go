@@ -26,20 +26,22 @@ func (r *Runner) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *Runner) getNextHandler(request *http.Request) http.HandlerFunc {
-	if r.curLayer == nil {
-		r.curLayer = r.getNextLayer(request)
+	for {
+		if r.curLayer == nil {
+			r.curLayer = r.getNextLayer(request)
+		}
+
+		// Если обработчики в слое закончились, то идем в следующий слой
+		if r.handlerPos == len(r.curLayer.Handlers) {
+			r.curLayer = r.getNextLayer(request)
+			continue
+		}
+
+		handler := r.curLayer.Handlers[r.handlerPos]
+		r.handlerPos++
+
+		return handler
 	}
-
-	// Если обработчики в слое закончились, то идем в следующий слой
-	if r.handlerPos == len(r.curLayer.Handlers) {
-		r.curLayer = nil
-		return r.getNextHandler(request)
-	}
-
-	handler := r.curLayer.Handlers[r.handlerPos]
-	r.handlerPos++
-
-	return handler
 }
 
 func (r *Runner) getNextLayer(request *http.Request) *layer.Layer {
