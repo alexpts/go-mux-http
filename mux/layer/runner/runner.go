@@ -28,7 +28,7 @@ func (r *Runner) Reset() {
 	r.curLayer = nil
 	r.layerPos = 0
 	r.handlerPos = 0
-	r.UriParams = nil
+	clear(r.UriParams)
 }
 
 func (r *Runner) getNextHandler(request *http.Request) http.HandlerFunc {
@@ -57,28 +57,12 @@ func (r *Runner) getNextLayer(request *http.Request) *layer.Layer {
 		refLayer := &r.Layers[r.layerPos]
 		r.layerPos++
 
-		refLayer, uriParams := r.Resolver.ForRequest(refLayer, request, true)
+		refLayer = r.Resolver.ForRequest(refLayer, request, true, &r.UriParams)
 		if refLayer != nil {
-			r.addUriParams(uriParams)
 			return refLayer
 		}
 	}
 
 	// (нужно сделать чек лист, по которому нужно ставить fallback, чтобы в ядро не тащить)
 	panic(fmt.Errorf("can`t delegate to layer by index %d", r.layerPos))
-}
-
-func (r *Runner) addUriParams(params map[string]string) {
-	if len(params) == 0 {
-		return
-	}
-
-	if r.UriParams == nil {
-		r.UriParams = params
-		return
-	}
-
-	for k, v := range params {
-		r.UriParams[k] = v
-	}
 }

@@ -13,24 +13,24 @@ func (r *RequestResolver) ForRequest(
 	l *layer.Layer,
 	request *http.Request,
 	checkMethod bool,
-) (*layer.Layer, map[string]string) {
+	params *map[string]string,
+) *layer.Layer {
 	if checkMethod && !isAllowMethod(l, request) {
-		return nil, nil
+		return nil
 	}
 
 	if l.Path == `` {
-		return l, nil
+		return l
 	}
 
 	l, matched := matchRegexpLayer(l, request)
 	if l == nil {
-		return nil, nil
+		return nil
 	}
 
-	params := make(map[string]string)
 	fillRequestUriParams(params, matched, l)
 
-	return l, params
+	return l
 }
 
 func isAllowMethod(l *layer.Layer, req *http.Request) bool {
@@ -52,11 +52,19 @@ func matchRegexpLayer(l *layer.Layer, req *http.Request) (*layer.Layer, []string
 }
 
 // [mutable].
-func fillRequestUriParams(params map[string]string, matched []string, l *layer.Layer) {
+func fillRequestUriParams(params *map[string]string, matched []string, l *layer.Layer) {
+	if params == nil {
+		return
+	}
+
 	groups := l.RegExp.SubexpNames()
 	for i, name := range groups {
 		if name != `` {
-			params[name] = matched[i]
+			if *params == nil {
+				*params = make(map[string]string, len(groups)-1)
+			}
+
+			(*params)[name] = matched[i]
 		}
 	}
 }
