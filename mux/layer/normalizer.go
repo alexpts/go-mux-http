@@ -17,11 +17,12 @@ func (n *StdNormalizer) Normalize(layer Layer) Layer {
 		n.increment++
 	}
 
-	layer.RegExp = n.RegExpMaker.MakeRegExp(layer)
 	if isExactPath(layer.Path) {
 		layer.ExactPath = true
+		return layer
 	}
 
+	layer.RegExp = n.RegExpMaker.MakeRegExp(layer)
 	return layer
 }
 
